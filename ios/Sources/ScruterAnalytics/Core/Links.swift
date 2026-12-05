@@ -13,45 +13,38 @@ enum Links {
     /// then a digit, a digit then a letter, a capital after a lowercase letter or a digit unless two lowercase letters
     /// follow it (`ProductDetails`, `iPhone`); `-` and `_` stop none of it. Bytes and plain loops: this runs on every link,
     /// and generic collection code costs the binary size of docs/MOBILE.md §3.18.
+    @inline(never)
     static func isPersonal(_ segment: [UInt8]) -> Bool {
         if segment.isEmpty { return false }
         var chars = 0, digits = 0, hex = 0, dashes = 0, run = 0, breaks = 0
         var runHasDigit = false
-        var token = false
-        var before = 0
-        let n = segment.count
-        for i in 0..<n {
-            let b = segment[i]
+        // The kind of the byte before (0 other, 1 lowercase, 2 capital, 3 digit), and the lowercase letters still awaited
+        // after a capital that follows a lowercase letter or a digit: two make it a word's first letter, else a break.
+        var before = 0, awaited = 0
+        for b in segment {
             if b & 0xC0 != 0x80 { chars += 1 }
             if b == 64 { return true }  // @
-            let kind = Links.kind(b)
+            let kind = b >= 97 && b <= 122 ? 1 : b >= 65 && b <= 90 ? 2 : b >= 48 && b <= 57 ? 3 : 0
             if kind == 3 { digits += 1 }
             if b == 45 { dashes += 1 } else if kind == 3 || ((b | 0x20) >= 97 && (b | 0x20) <= 102) { hex += 1 }
+            if awaited > 0 {
+                if kind == 1 { awaited -= 1 } else { breaks += 1; awaited = 0 }
+            }
             if kind == 0 {
                 run = 0
                 runHasDigit = false
-                before = 0
-                continue
-            }
-            run += 1
-            runHasDigit = runHasDigit || kind == 3
-            if run >= 32 || (run >= 16 && runHasDigit) { token = true }
-            let word = kind == 2 && i + 2 < n && Links.kind(segment[i + 1]) == 1 && Links.kind(segment[i + 2]) == 1
-            if before != 0 && before != kind && !(before == 2 && kind == 1) && !word {
-                breaks += 1
-                if breaks >= 3 { token = true }
+            } else {
+                run += 1
+                runHasDigit = runHasDigit || kind == 3
+                if run >= 32 || (run >= 16 && runHasDigit) { return true }
+                if before != 0 && before != kind && !(before == 2 && kind == 1) {
+                    if kind == 2 { awaited = 2 } else { breaks += 1 }
+                }
             }
             before = kind
         }
-        return token || chars > 64 || digits == n || digits >= 6 || (hex == 32 && hex + dashes == n)
-    }
-
-    /// 1 a lowercase ASCII letter, 2 a capital, 3 a digit, 0 anything else.
-    private static func kind(_ b: UInt8) -> Int {
-        if b >= 97 && b <= 122 { return 1 }
-        if b >= 65 && b <= 90 { return 2 }
-        if b >= 48 && b <= 57 { return 3 }
-        return 0
+        if awaited > 0 { breaks += 1 }
+        return breaks >= 3 || chars > 64 || digits == segment.count || digits >= 6 || (hex == 32 && hex + dashes == segment.count)
     }
 
     /// A decoded path with its personal segments replaced.
