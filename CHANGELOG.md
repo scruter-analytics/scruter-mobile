@@ -2,16 +2,6 @@
 
 One version for the four SDKs. The GitHub release of a version carries its section below.
 
-## Unreleased
-
-iOS and Android: the path of a link that opens the app loses its generated tokens before it leaves the phone, as the
-server does since the same day. A segment with three breaks or more between letters and digits (a letter then a
-digit, a digit then a letter, a capital that does not start a word) becomes `:id`, whatever `-` and `_` cut it into:
-base64url and nanoid tokens (`/join/V1StGXR8_Z5jdHi6B-myT` → `/join/:id`) were kept before when they held a `-` or a
-`_`. Words stay: `how-to-cook-pasta`, `my_long_screen_name`, `en-US`, `ProductDetails`, `CheckoutV2`, `BLACKFRIDAY24`.
-The rule's table is `protocol/masked-paths.json`, read by the server's and both SDKs' tests. React Native and Flutter
-read links through the native SDKs.
-
 ## 1.3.0
 
 Scruter CMP for apps moves to SDKs of its own, in their own repository
