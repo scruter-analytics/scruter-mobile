@@ -43,21 +43,20 @@ final class TeamTests: XCTestCase {
         XCTAssertEqual(TeamPrompt.text(language: "ja-JP", app: "A").add, "Add")
     }
 
-    /// The same table as the server's and Android's tests (docs/MOBILE.md §3.13).
-    func testLinksLoseTheirPersonalSegments() {
-        for (from, to) in [
-            ("https://a.fr/promo/noel", "https://a.fr/promo/noel"),
-            ("https://a.fr/u/camille@x.fr/edit", "https://a.fr/u/:id/edit"),
-            ("https://a.fr/orders/123456?utm_source=mail&token=abc", "https://a.fr/orders/:id?utm_source=mail"),
-            ("https://a.fr/c/42", "https://a.fr/c/:id"),
-            ("https://a.fr/CMD-2026-48213/x", "https://a.fr/:id/x"),
-            ("https://a.fr/t/1f2e3d4c-5b6a-4978-8695-a4b3c2d1e0f9", "https://a.fr/t/:id"),
-            ("https://a.fr/r/9fK2mQ7xLp3Tz8Wq", "https://a.fr/r/:id"),
-            ("https://a.fr/soldes-hiver-2026", "https://a.fr/soldes-hiver-2026"),
-            ("https://a.fr/iphone-15-pro", "https://a.fr/iphone-15-pro"),
-        ] {
-            XCTAssertEqual(Links.sanitize(URL(string: from)!), to, from)
+    /// The table of `protocol/masked-paths.json`, which the server's and Android's tests read too (docs/MOBILE.md §3.13).
+    func testLinksLoseTheirPersonalSegments() throws {
+        struct Table: Decodable { let cases: [[String]] }
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../protocol/masked-paths.json").standardized
+        let table = try JSONDecoder().decode(Table.self, from: Data(contentsOf: file))
+        XCTAssertGreaterThan(table.cases.count, 30)
+        for c in table.cases {
+            XCTAssertEqual(Links.sanitize(URL(string: "https://a.fr" + c[0])!), "https://a.fr" + c[1], c[0])
         }
+        XCTAssertEqual(
+            Links.sanitize(URL(string: "https://a.fr/orders/123456?utm_source=mail&token=abc")!),
+            "https://a.fr/orders/:id?utm_source=mail")
+        XCTAssertEqual(Links.sanitize(URL(string: "app://12345/orders")!), "app://id/orders")
     }
 
     func testQRCodeRegistrationAndCaptureRequests() throws {

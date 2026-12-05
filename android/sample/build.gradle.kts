@@ -55,6 +55,8 @@ android {
                 it.maxHeapSize = "1g"
                 it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
                 it.systemProperty("scruter.conformanceOut", layout.buildDirectory.dir("conformance").get().asFile.absolutePath)
+                // A declared output: a test run restored from the build cache brings back the recorded payloads.
+                it.outputs.dir(layout.buildDirectory.dir("conformance"))
             }
         }
     }

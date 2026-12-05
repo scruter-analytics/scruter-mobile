@@ -8,31 +8,50 @@ enum Links {
     static let masked = ":id"
 
     /// A segment that is not a word of the app's: an e-mail address, a number, a UUID, an opaque token (docs/MOBILE.md
-    /// §3.13; the same rule as the server's and Android's, with the same table in their tests). Bytes and plain loops: this
-    /// runs on every link, and generic collection code costs the binary size of docs/MOBILE.md §3.18.
+    /// §3.13; the same rule as the server's and Android's, on the table of `protocol/masked-paths.json` that their tests
+    /// read too). A token has three breaks or more, counted between two letters or digits next to each other: a letter
+    /// then a digit, a digit then a letter, a capital after a lowercase letter or a digit unless two lowercase letters
+    /// follow it (`ProductDetails`, `iPhone`); `-` and `_` stop none of it. Bytes and plain loops: this runs on every link,
+    /// and generic collection code costs the binary size of docs/MOBILE.md §3.18.
     static func isPersonal(_ segment: [UInt8]) -> Bool {
         if segment.isEmpty { return false }
-        var chars = 0, digits = 0, hex = 0, dashes = 0, run = 0
+        var chars = 0, digits = 0, hex = 0, dashes = 0, run = 0, breaks = 0
         var runHasDigit = false
-        var long = false
-        for b in segment {
+        var token = false
+        var before = 0
+        let n = segment.count
+        for i in 0..<n {
+            let b = segment[i]
             if b & 0xC0 != 0x80 { chars += 1 }
             if b == 64 { return true }  // @
-            let digit = b >= 48 && b <= 57
-            let lower = b | 0x20
-            let letter = lower >= 97 && lower <= 122
-            if digit { digits += 1 }
-            if b == 45 { dashes += 1 } else if digit || (lower >= 97 && lower <= 102) { hex += 1 }
-            if digit || letter {
-                run += 1
-                runHasDigit = runHasDigit || digit
-                if run >= 32 || (run >= 16 && runHasDigit) { long = true }
-            } else {
+            let kind = Links.kind(b)
+            if kind == 3 { digits += 1 }
+            if b == 45 { dashes += 1 } else if kind == 3 || ((b | 0x20) >= 97 && (b | 0x20) <= 102) { hex += 1 }
+            if kind == 0 {
                 run = 0
                 runHasDigit = false
+                before = 0
+                continue
             }
+            run += 1
+            runHasDigit = runHasDigit || kind == 3
+            if run >= 32 || (run >= 16 && runHasDigit) { token = true }
+            let word = kind == 2 && i + 2 < n && Links.kind(segment[i + 1]) == 1 && Links.kind(segment[i + 2]) == 1
+            if before != 0 && before != kind && !(before == 2 && kind == 1) && !word {
+                breaks += 1
+                if breaks >= 3 { token = true }
+            }
+            before = kind
         }
-        return long || chars > 64 || digits == segment.count || digits >= 6 || (hex == 32 && hex + dashes == segment.count)
+        return token || chars > 64 || digits == n || digits >= 6 || (hex == 32 && hex + dashes == n)
+    }
+
+    /// 1 a lowercase ASCII letter, 2 a capital, 3 a digit, 0 anything else.
+    private static func kind(_ b: UInt8) -> Int {
+        if b >= 97 && b <= 122 { return 1 }
+        if b >= 65 && b <= 90 { return 2 }
+        if b >= 48 && b <= 57 { return 3 }
+        return 0
     }
 
     /// A decoded path with its personal segments replaced.
