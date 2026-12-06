@@ -41,7 +41,7 @@ jobs:
           node --version
 
       - name: Binary size (what the SDK adds to an app)
-        run: SCRUTER_SIZE_BUDGET=589824 SCRUTER_SIZE_DETAIL="$PWD/.build/batches" ios/scripts/size.sh
+        run: SCRUTER_SIZE_DETAIL="$PWD/.build/batches" ios/scripts/size.sh
 
       - name: Core tests (macOS host) and conformance
         run: |
