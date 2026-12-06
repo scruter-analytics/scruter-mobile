@@ -11,6 +11,9 @@ backend test against:
   it, or an error code) and, for the backend tests, `stored` (what ClickHouse must hold afterwards). `batch/valid`,
   `batch/dropped` (answered `202` but not stored, or partly), `batch/invalid` (rejected), `config`, `skan` (Apple's own
   signed SKAdNetwork examples, app-id 525463029).
+- `masked-paths.json` — the table of the personal segments of a link's path (`docs/MOBILE.md` §3.13): each case is a
+  decoded path and the path kept, its personal segments become `:id`. The server's tests and the iOS and Android SDKs'
+  tests read it, so that the rule stays one.
 - `validate.mjs` — a dependency-free validator: `node validate.mjs batch payload.json`.
 - `run.mjs` — posts every fixture to a running ingest and checks the answers:
 

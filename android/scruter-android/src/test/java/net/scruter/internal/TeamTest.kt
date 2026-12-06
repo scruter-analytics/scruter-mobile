@@ -14,6 +14,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAlertDialog
+import java.io.File
 
 /** Team phones: QR registration, the session flag, the masked screen image and its element tree (docs/MOBILE.md §3.11–§3.12). */
 @RunWith(RobolectricTestRunner::class)
@@ -97,22 +98,22 @@ class TeamTest {
         assertFalse(e.team.active)
     }
 
-    /** The same table as the server's and iOS's tests (docs/MOBILE.md §3.13). */
+    /** The table of `protocol/masked-paths.json`, which the server's and iOS's tests read too (docs/MOBILE.md §3.13). */
     @Test
     fun linksLoseTheirPersonalSegments() {
-        for ((from, to) in listOf(
-            "https://a.fr/promo/noel" to "https://a.fr/promo/noel",
-            "https://a.fr/u/camille@x.fr/edit" to "https://a.fr/u/:id/edit",
-            "https://a.fr/orders/123456?utm_source=mail&token=abc" to "https://a.fr/orders/:id?utm_source=mail",
-            "https://a.fr/c/42" to "https://a.fr/c/:id",
-            "https://a.fr/CMD-2026-48213/x" to "https://a.fr/:id/x",
-            "https://a.fr/t/1f2e3d4c-5b6a-4978-8695-a4b3c2d1e0f9" to "https://a.fr/t/:id",
-            "https://a.fr/r/9fK2mQ7xLp3Tz8Wq" to "https://a.fr/r/:id",
-            "https://a.fr/soldes-hiver-2026" to "https://a.fr/soldes-hiver-2026",
-            "https://a.fr/iphone-15-pro" to "https://a.fr/iphone-15-pro",
-        )) {
-            assertEquals(from, to, Openings.link(Uri.parse(from)))
+        var dir: File? = File("").absoluteFile
+        while (dir != null && !File(dir, "protocol/masked-paths.json").isFile) dir = dir.parentFile
+        val cases = JSONObject(File(dir, "protocol/masked-paths.json").readText()).getJSONArray("cases")
+        assertTrue(cases.length() > 30)
+        for (i in 0 until cases.length()) {
+            val (from, to) = cases.getJSONArray(i).let { it.getString(0) to it.getString(1) }
+            assertEquals(from, "https://a.fr$to", Openings.link(Uri.parse("https://a.fr$from")))
         }
+        assertEquals(
+            "https://a.fr/orders/:id?utm_source=mail",
+            Openings.link(Uri.parse("https://a.fr/orders/123456?utm_source=mail&token=abc")),
+        )
+        assertEquals("app://id/orders", Openings.link(Uri.parse("app://12345/orders")))
     }
 
     @Test

@@ -47,6 +47,8 @@ android {
                 it.systemProperty("robolectric.logging.enabled", "false")
                 it.systemProperty("scruter.protocolDir", rootProject.file("../protocol").absolutePath)
                 it.systemProperty("scruter.conformanceOut", layout.buildDirectory.dir("conformance").get().asFile.absolutePath)
+                // A declared output: a test run restored from the build cache brings back the recorded payloads.
+                it.outputs.dir(layout.buildDirectory.dir("conformance"))
             }
         }
     }
