@@ -17,6 +17,7 @@ enum Links {
         if segment.isEmpty { return false }
         var chars = 0, digits = 0, hex = 0, dashes = 0, run = 0, breaks = 0
         var runHasDigit = false
+        var long = false
         // The kind of the byte before (0 other, 1 lowercase, 2 capital, 3 digit), and the lowercase letters still awaited
         // after a capital that follows a lowercase letter or a digit: two make it a word's first letter, else a break.
         var before = 0, awaited = 0
@@ -29,21 +30,24 @@ enum Links {
             if awaited > 0 {
                 if kind == 1 { awaited -= 1 } else { breaks += 1; awaited = 0 }
             }
+            // Bit `before * 4 + kind`: a letter then a digit or a digit then a letter is a break; a capital after a
+            // lowercase letter or a digit awaits its two lowercase letters.
+            let pair = before &* 4 &+ kind
+            if (0x2880 >> pair) & 1 != 0 { breaks += 1 }
+            if (0x4040 >> pair) & 1 != 0 { awaited = 2 }
             if kind == 0 {
                 run = 0
                 runHasDigit = false
             } else {
                 run += 1
                 runHasDigit = runHasDigit || kind == 3
-                if run >= 32 || (run >= 16 && runHasDigit) { return true }
-                if before != 0 && before != kind && !(before == 2 && kind == 1) {
-                    if kind == 2 { awaited = 2 } else { breaks += 1 }
-                }
+                if run >= 32 || (run >= 16 && runHasDigit) { long = true }
             }
             before = kind
         }
         if awaited > 0 { breaks += 1 }
-        return breaks >= 3 || chars > 64 || digits == segment.count || digits >= 6 || (hex == 32 && hex + dashes == segment.count)
+        return long || breaks >= 3 || chars > 64 || digits == segment.count || digits >= 6
+            || (hex == 32 && hex + dashes == segment.count)
     }
 
     /// A decoded path with its personal segments replaced.

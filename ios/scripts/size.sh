@@ -66,6 +66,16 @@ PY
     xcrun size -m "$dir/with" > "$SCRUTER_SIZE_DETAIL/size-sections.txt" || true
     xcrun size -m "$dir/sdk.o" >> "$SCRUTER_SIZE_DETAIL/size-sections.txt" || true
   fi
+  if [ "$opt" = "-O" ]; then
+    for f in with without; do
+      cmds=$(xcrun otool -h "$dir/$f" | awk '/0xfeedfacf/{print $7}')
+      off=$(xcrun otool -l "$dir/$f" | awk '/sectname __text/{t=1} t&&/^ *offset/{print $2; exit}')
+      echo "DIAG $f: __text offset $off, load commands $cmds, free header padding $((off - 32 - cmds))" >&2
+    done
+    xcrun size -m "$dir/with" | grep -E "Segment" >&2 || true
+    xcrun size -m "$dir/without" | grep -E "Segment" >&2 || true
+    [ -n "${SCRUTER_SIZE_DETAIL:-}" ] && grep -E "isPersonal|maskedPath|sanitize" "$SCRUTER_SIZE_DETAIL/size-symbols.txt" >&2 || true
+  fi
   xcrun strip -x "$dir/with" "$dir/without"
   echo $(($(stat -f%z "$dir/with") - $(stat -f%z "$dir/without")))
 }
