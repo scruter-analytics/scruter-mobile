@@ -13,7 +13,6 @@ enum Links {
     /// then a digit, a digit then a letter, a capital after a lowercase letter or a digit unless two lowercase letters
     /// follow it (`ProductDetails`, `iPhone`); `-` and `_` stop none of it. Bytes and plain loops: this runs on every link,
     /// and generic collection code costs the binary size of docs/MOBILE.md §3.18.
-    @inline(never)
     static func isPersonal(_ segment: [UInt8]) -> Bool {
         if segment.isEmpty { return false }
         var chars = 0, digits = 0, hex = 0, dashes = 0, run = 0, breaks = 0
@@ -51,18 +50,16 @@ enum Links {
     static func maskedPath(_ path: String) -> String {
         var out = [UInt8]()
         var segment = [UInt8]()
-        var bytes = Array(path.utf8)
-        bytes.append(47)  // the last segment ends like the others: one call of `isPersonal`, for the binary's size
-        for b in bytes {
+        for b in path.utf8 {
             if b == 47 {
-                out += isPersonal(segment) ? Array(masked.utf8) : segment
+                if isPersonal(segment) { out += Array(masked.utf8) } else { out += segment }
                 out.append(47)
                 segment.removeAll(keepingCapacity: true)
             } else {
                 segment.append(b)
             }
         }
-        out.removeLast()
+        if isPersonal(segment) { out += Array(masked.utf8) } else { out += segment }
         return String(decoding: out, as: UTF8.self)
     }
 
